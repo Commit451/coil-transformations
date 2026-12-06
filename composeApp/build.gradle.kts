@@ -11,6 +11,8 @@ plugins {
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 kotlin {
+    jvmToolchain(libs.versions.javaCompiler.get().toInt())
+
     applyDefaultHierarchyTemplate {
         common {
             group("nonAndroid") {
@@ -24,8 +26,12 @@ kotlin {
 
     android {
         namespace = "com.commit451.coiltransformations.sample.shared"
-        compileSdk = 36
-        minSdk = 24
+        compileSdk {
+            version = release(libs.versions.compileSdkMajor.get().toInt()) {
+                minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.sampleMinSdk.get().toInt()
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
@@ -42,6 +48,10 @@ kotlin {
         iosArm64(),
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
+        // Retain the deployment target used before Kotlin 2.5 raised its default.
+        iosTarget.binaries.configureEach {
+            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=${libs.versions.iosMin.get()}"
+        }
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
@@ -52,10 +62,10 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":transformations"))
 
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
 
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
@@ -69,7 +79,7 @@ kotlin {
         }
 
         jvmMain.dependencies {
-            implementation(compose.desktop.currentOs)
+            implementation(libs.compose.desktop)
             implementation(libs.ktor.client.java)
         }
 
@@ -84,6 +94,7 @@ compose.desktop {
         mainClass = "com.commit451.coiltransformations.sample.MainKt"
 
         nativeDistributions {
+            stripJreFonts = false
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Coil Transformations Sample"
             packageVersion = "1.0.0"

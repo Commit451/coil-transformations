@@ -7,12 +7,16 @@ plugins {
 
 android {
     namespace = "com.commit451.coiltransformations.sample"
-    compileSdk = 36
+    compileSdk {
+        version = release(libs.versions.compileSdkMajor.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.commit451.coiltransformations.sample"
-        minSdk = 24
-        targetSdk = 36
+        minSdk = libs.versions.sampleMinSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0.0"
     }
@@ -35,6 +39,7 @@ android {
 }
 
 kotlin {
+    jvmToolchain(libs.versions.javaCompiler.get().toInt())
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
