@@ -15,6 +15,8 @@ version = findProperty("VERSION_NAME") as String
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class, ExperimentalWasmDsl::class)
 kotlin {
+    jvmToolchain(libs.versions.javaCompiler.get().toInt())
+
     applyDefaultHierarchyTemplate {
         common {
             group("nonAndroid") {
@@ -28,8 +30,12 @@ kotlin {
 
     android {
         namespace = "com.commit451.coiltransformations"
-        compileSdk = 36
-        minSdk = 21
+        compileSdk {
+            version = release(libs.versions.compileSdkMajor.get().toInt()) {
+                minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.libraryMinSdk.get().toInt()
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
@@ -45,9 +51,17 @@ kotlin {
     js { browser() }
     wasmJs { browser() }
 
-    iosArm64()
-    iosSimulatorArm64()
-    macosArm64()
+    // Retain the deployment targets used before Kotlin 2.5 raised its defaults.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { iosTarget ->
+        iosTarget.binaries.configureEach {
+            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=${libs.versions.iosMin.get()}"
+        }
+    }
+    macosArm64 {
+        binaries.configureEach {
+            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.macos=${libs.versions.macosMin.get()}"
+        }
+    }
     linuxX64()
     linuxArm64()
 

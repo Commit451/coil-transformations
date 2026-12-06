@@ -1,15 +1,23 @@
 [versions]
-agp = "9.1.1"
-kotlin = "2.3.20"
-coil = "3.4.0"
-composeMultiplatform = "1.10.3"
-composeBom = "2026.02.01"
+agp = "9.5.3"
+kotlin = "2.5.0"
+coil = "3.6.3"
+composeMultiplatform = "1.13.0"
 activityCompose = "1.13.0"
-coroutines = "1.10.2"
-androidxCore = "1.18.0"
+coroutines = "1.11.0"
+androidxCore = "1.19.1"
 faceDetection = "16.1.7"
 gpuimage = "2.1.0"
-ktor = "3.4.2"
+ktor = "3.6.2"
+mavenPublish = "0.37.0"
+compileSdkMajor = "37"
+compileSdkMinor = "2"
+targetSdk = "37"
+libraryMinSdk = "23"
+sampleMinSdk = "24"
+javaCompiler = "17"
+iosMin = "14.0"
+macosMin = "11.0"
 
 [libraries]
 coil-core = { module = "io.coil-kt.coil3:coil-core", version.ref = "coil" }
@@ -21,6 +29,9 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatform" }
+compose-desktop = { module = "org.jetbrains.compose.desktop:desktop", version.ref = "composeMultiplatform" }
 
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 
@@ -35,8 +46,7 @@ ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "kto
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
-maven-publish = { id = "com.vanniktech.maven.publish", version = "0.36.0" }
+maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }
