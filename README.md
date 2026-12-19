@@ -42,7 +42,7 @@ From the base library (`transformations`):
 
 **Android only**
 
-- BlurTransformation
+- `BlurTransformation(radius = 10f, sampling = 1f)` applies a Gaussian blur without RenderScript. The existing `BlurTransformation(context)` constructor still works.
 - MaskTransformation
 
 From the GPU library (`transformations-gpu`)

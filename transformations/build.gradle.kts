@@ -37,6 +37,10 @@ kotlin {
         }
         minSdk = libs.versions.libraryMinSdk.get().toInt()
 
+        withDeviceTest {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
+
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
@@ -71,6 +75,11 @@ kotlin {
         }
         androidMain.dependencies {
             api(libs.androidx.core.ktx)
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation(libs.androidx.test.runner)
+            implementation(libs.androidx.test.junit)
+            implementation(libs.kotlinx.coroutines.core)
         }
     }
 }

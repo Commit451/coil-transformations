@@ -23,7 +23,7 @@ actual fun platformSamples(demoUrl: String): List<Sample> {
     val context = sampleApplication ?: return emptyList()
     val faceCache = LruCache<String, String>(4 * 1024 * 1024)
     return listOf(
-        Sample("Blur", demoUrl, listOf(BlurTransformation(context))),
+        Sample("Blur", demoUrl, listOf(BlurTransformation())),
         Sample("Brightness", demoUrl, listOf(BrightnessFilterTransformation(context, 0.5f))),
         Sample("Contrast", demoUrl, listOf(ContrastFilterTransformation(context, 2.0f))),
         Sample("Invert", demoUrl, listOf(InvertFilterTransformation(context))),

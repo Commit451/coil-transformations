@@ -1,74 +1,102 @@
-@file:Suppress("unused")
-
 package com.commit451.coiltransformations
 
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Paint
-import android.renderscript.Allocation
-import android.renderscript.Element
-import android.renderscript.RenderScript
-import android.renderscript.ScriptIntrinsicBlur
-import androidx.annotation.RequiresApi
+import android.graphics.Rect
 import androidx.core.graphics.applyCanvas
 import androidx.core.graphics.createBitmap
 import coil3.size.Size
 import coil3.transform.Transformation
+import java.nio.IntBuffer
+import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.roundToInt
 
 /**
  * A [Transformation] that applies a Gaussian blur to an image.
  *
- * @param context The [Context] used to create a [RenderScript] instance.
- * @param radius The radius of the blur.
- * @param sampling The sampling multiplier used to scale the image. Values > 1
- *  will downscale the image. Values between 0 and 1 will upscale the image.
+ * @param radius Blur radius in sampled pixels, from 0 (no blur) to 25.
+ * @param sampling Values above 1 downscale the image, values below 1 upscale it.
  */
 class BlurTransformation @JvmOverloads constructor(
-    private val context: Context,
     private val radius: Float = DEFAULT_RADIUS,
     private val sampling: Float = DEFAULT_SAMPLING
 ) : Transformation() {
 
+    /** Kept for callers using the original Android constructor. */
+    @JvmOverloads
+    constructor(
+        @Suppress("UNUSED_PARAMETER") context: Context,
+        radius: Float = DEFAULT_RADIUS,
+        sampling: Float = DEFAULT_SAMPLING
+    ) : this(radius, sampling)
+
     init {
-        require(radius in 0.0..25.0) { "radius must be in [0, 25]." }
-        require(sampling > 0) { "sampling must be > 0." }
+        require(radius in 0f..25f) { "radius must be in [0, 25]." }
+        require(sampling.isFinite() && sampling > 0) { "sampling must be positive and finite." }
     }
 
     @Suppress("NullableToStringCall")
-    override val cacheKey = "${BlurTransformation::class.java.name}-$radius-$sampling"
+    override val cacheKey = "${BlurTransformation::class.java.name}-gaussian-$radius-$sampling"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-
-        val scaledWidth = (input.width / sampling).toInt()
-        val scaledHeight = (input.height / sampling).toInt()
-        val output = createBitmap(scaledWidth, scaledHeight, input.config ?: Bitmap.Config.ARGB_8888)
+        val width = (input.width / sampling).toInt().coerceAtLeast(1)
+        val height = (input.height / sampling).toInt().coerceAtLeast(1)
+        require(width.toLong() * height <= Int.MAX_VALUE / Int.SIZE_BYTES) {
+            "Sampled image is too large for an ARGB_8888 bitmap."
+        }
+        val output = createBitmap(width, height, Bitmap.Config.ARGB_8888)
         output.applyCanvas {
-            scale(1 / sampling, 1 / sampling)
-            drawBitmap(input, 0f, 0f, paint)
+            drawBitmap(input, null, Rect(0, 0, width, height), Paint(Paint.FILTER_BITMAP_FLAG))
         }
-
-        var script: RenderScript? = null
-        var tmpInt: Allocation? = null
-        var tmpOut: Allocation? = null
-        var blur: ScriptIntrinsicBlur? = null
-        try {
-            script = RenderScript.create(context)
-            tmpInt = Allocation.createFromBitmap(script, output, Allocation.MipmapControl.MIPMAP_NONE, Allocation.USAGE_SCRIPT)
-            tmpOut = Allocation.createTyped(script, tmpInt.type)
-            blur = ScriptIntrinsicBlur.create(script, Element.U8_4(script))
-            blur.setRadius(radius)
-            blur.setInput(tmpInt)
-            blur.forEach(tmpOut)
-            tmpOut.copyTo(output)
-        } finally {
-            script?.destroy()
-            tmpInt?.destroy()
-            tmpOut?.destroy()
-            blur?.destroy()
-        }
-
+        if (radius > 0f) output.blur()
         return output
+    }
+
+    private fun Bitmap.blur() {
+        // Match the radius-to-sigma mapping of ScriptIntrinsicBlur.
+        val sigma = 0.4f * radius + 0.6f
+        val half = ceil(radius).toInt()
+        val kernel = FloatArray(2 * half + 1) { i ->
+            val x = i - half
+            exp(-x * x / (2f * sigma * sigma))
+        }
+        val sum = kernel.sum()
+        for (i in kernel.indices) kernel[i] /= sum
+
+        // Keep the bitmap's premultiplied channels so transparent edges retain their color.
+        val pixels = IntArray(byteCount / Int.SIZE_BYTES)
+        copyPixelsToBuffer(IntBuffer.wrap(pixels))
+        val stride = rowBytes / Int.SIZE_BYTES
+        val line = IntArray(maxOf(width, height) + 2 * half)
+
+        // A Gaussian is separable. Snapshot one row or column and extend its edge pixels.
+        fun blurLine(start: Int, step: Int, length: Int) {
+            for (i in 0 until length) line[half + i] = pixels[start + i * step]
+            line.fill(line[half], 0, half)
+            line.fill(line[half + length - 1], half + length, 2 * half + length)
+            for (i in 0 until length) {
+                var a = 0f
+                var b = 0f
+                var g = 0f
+                var r = 0f
+                for (j in kernel.indices) {
+                    val color = line[i + j]
+                    val weight = kernel[j]
+                    a += (color ushr 24) * weight
+                    b += ((color ushr 16) and 255) * weight
+                    g += ((color ushr 8) and 255) * weight
+                    r += (color and 255) * weight
+                }
+                pixels[start + i * step] = (a.roundToInt() shl 24) or (b.roundToInt() shl 16) or
+                    (g.roundToInt() shl 8) or r.roundToInt()
+            }
+        }
+
+        for (y in 0 until height) blurLine(y * stride, 1, width)
+        for (x in 0 until width) blurLine(x, stride, height)
+        copyPixelsFromBuffer(IntBuffer.wrap(pixels))
     }
 
     private companion object {
